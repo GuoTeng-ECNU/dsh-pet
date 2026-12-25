@@ -64,6 +64,61 @@ export function createHttpRoute(deps: PetRouteDeps): { handlePetRoute: HttpRoute
   return { handlePetRoute };
 }
 
+/** 判断 host 是否为本机环回地址。 */
+function isLoopbackHost(host: string): boolean {
+  const name = host.replace(/^\[|\]$/g, '').split(':')[0] ?? '';
+  return name === 'localhost' || name === '127.0.0.1' || name === '::1';
+}
+
+/** 比较两个 host 是否同源（环回别名之间只比端口）。 */
+function isSameSiteHost(originHost: string, reqHost: string): boolean {
+  if (!originHost || !reqHost) return false;
+  if (originHost === reqHost) return true;
+  if (isLoopbackHost(originHost) && isLoopbackHost(reqHost)) {
+    const portOf = (value: string): string => {
+      const idx = value.lastIndexOf(':');
+      return idx < 0 ? '' : value.slice(idx + 1);
+    };
+    return portOf(originHost) === portOf(reqHost);
+  }
+  return false;
+}
+
+/**
+ * 凭据写端点的跨站与 Content-Type 防护：防止任意网页用 text/plain 简单请求写入 AK/SK。
+ * 放行返回 null，拒绝返回 `{ status, reason }`。
+ */
+function credentialWriteGuard(req: IncomingMessage): { status: number; reason: string } | null {
+  const method = (req.method ?? 'GET').toUpperCase();
+  if (method !== 'PUT' && method !== 'POST') return null;
+  const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+  if (!pathname.endsWith('/balance/aliyun') && !pathname.endsWith('/balance/aliyun/test')) return null;
+
+  const site = String(req.headers['sec-fetch-site'] ?? '').toLowerCase();
+  if (site && site !== 'same-origin') return { status: 403, reason: '跨站写请求已被拒绝' };
+  const rawOrigin = req.headers.origin;
+  if (typeof rawOrigin === 'string' && rawOrigin !== '') {
+    let originHost: string;
+    try {
+      originHost = new URL(rawOrigin).host;
+    } catch {
+      originHost = '';
+    }
+    const reqHost = String(req.headers.host ?? '');
+    if (!originHost || !isSameSiteHost(originHost, reqHost)) {
+      return { status: 403, reason: '跨站写请求已被拒绝' };
+    }
+  }
+  const contentType = String(req.headers['content-type'] ?? '')
+    .split(';')[0]
+    ?.trim()
+    .toLowerCase();
+  if (contentType !== 'application/json') {
+    return { status: 415, reason: '仅接受 application/json 请求体' };
+  }
+  return null;
+}
+
 /**
  * 把前缀路由挂到宿主 webServer，随插件卸载自动摘除。
  * @param ctx - 宿主上下文。
@@ -76,6 +131,11 @@ export function registerHttpRoute(ctx: HostContext, handlePetRoute: HttpRouteHan
         kind: 'prefix',
         path: ROUTE_SEGMENT,
         handler: async (req: IncomingMessage, res: ServerResponse) => {
+          const guarded = credentialWriteGuard(req);
+          if (guarded) {
+            sendJson(res, guarded.status, failureBody('bad-request', guarded.reason));
+            return;
+          }
           // 挂起等待（/playback?wait=）期间调用方可能提前断开：据此中止等待，
           // 否则那个等待者要一直留到超时才回收。'close' 在正常应答后也会触发，但那时监听已摘掉。
           const abort = new AbortController();

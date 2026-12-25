@@ -440,6 +440,147 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/balance/aliyun:
+    get:
+      tags: [Action]
+      operationId: getAliyunBalanceStatus
+      summary: 查询阿里云凭据配置状态
+      description: |
+        检查 DSH 凭据服务中 `ALIYUN_BILLING_AK` 与 `ALIYUN_BILLING_SK` 是否已配置。
+        只返回布尔状态与引用名，绝不回显密钥原文。
+      responses:
+        "200":
+          description: 凭据配置状态
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, hasAk, hasSk]
+                properties:
+                  ok:
+                    type: boolean
+                  hasAk:
+                    type: boolean
+                  hasSk:
+                    type: boolean
+                  akRef:
+                    type: string
+                  skRef:
+                    type: string
+                  endpoint:
+                    type: string
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+    put:
+      tags: [Action]
+      operationId: saveAliyunCredentials
+      summary: 保存阿里云只读 AK/SK 凭据
+      description: |
+        将非空的 `ak` / `sk` 写入 DSH 凭据服务（留空的一侧不覆盖已保存的值），
+        写入成功后若两项齐备会立即强制刷新一次余额。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ak:
+                  type: string
+                sk:
+                  type: string
+      responses:
+        "200":
+          description: 保存结果与最新状态
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, hasAk, hasSk, message]
+                properties:
+                  ok:
+                    type: boolean
+                  hasAk:
+                    type: boolean
+                  hasSk:
+                    type: boolean
+                  saved:
+                    type: boolean
+                  message:
+                    type: string
+        "400":
+          description: 请求体不是合法 JSON
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
+  /dsh-pet-7340/balance/aliyun/test:
+    post:
+      tags: [Action]
+      operationId: testAliyunCredentials
+      summary: 测试阿里云连接（测通才落盘）
+      description: |
+        用请求体里的草稿 AK/SK（空侧回退已保存凭据）实时调用阿里云 BSS 查询余额与代金券；
+        连接失败时不落盘，连接成功才将表单中提供的非空凭据写入 DSH 凭据服务。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ak:
+                  type: string
+                sk:
+                  type: string
+      responses:
+        "200":
+          description: 测试结果与可用余额摘要
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, hasAk, hasSk, message]
+                properties:
+                  ok:
+                    type: boolean
+                  hasAk:
+                    type: boolean
+                  hasSk:
+                    type: boolean
+                  saved:
+                    type: boolean
+                  message:
+                    type: string
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
+  /dsh-pet-7340/balance/aliyun/refresh:
+    post:
+      tags: [Action]
+      operationId: refreshAliyunBalance
+      summary: 强制刷新阿里云余额
+      description: |
+        绕过缓存直查阿里云账户余额与代金券，按「代金券 + 账户余额」合计并同步写入桌宠轮询状态。
+      responses:
+        "200":
+          description: 刷新结果与可用余额摘要
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, hasAk, hasSk, message]
+                properties:
+                  ok:
+                    type: boolean
+                  hasAk:
+                    type: boolean
+                  hasSk:
+                    type: boolean
+                  message:
+                    type: string
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/environment:
     post:
       tags: [Action]

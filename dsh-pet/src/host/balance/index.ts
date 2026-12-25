@@ -56,10 +56,27 @@ export async function queryBalance(
   // 没声明 credential 的服务商拿不到 key 也拿不到 resolveAccount——它自己取数。
   const credential = def.credential;
   let key = '';
+  let keys: Record<string, string> | undefined;
   if (credential?.mode === 'ref') {
     const resolved = await resolveKey(credential.ref);
     if (!resolved) return failed(provider, 'credential-missing', '缺少凭证 ' + credential.ref);
     key = resolved;
+  } else if (credential?.mode === 'refs') {
+    const resolvedKeys: Record<string, string> = {};
+    const missing: string[] = [];
+    for (const ref of credential.refs) {
+      const resolved = await resolveKey(ref);
+      if (!resolved) missing.push(ref);
+      else resolvedKeys[ref] = resolved;
+    }
+    if (missing.length > 0) {
+      return failed(
+        provider,
+        'credential-missing',
+        '未配置凭据（缺少 ' + missing.join(' / ') + '），请在桌宠设置里填写',
+      );
+    }
+    keys = resolvedKeys;
   } else if (credential?.mode === 'none' && !resolveAccount) {
     return failed(provider, 'credential-missing', '缺少账号服务（' + provider + '）');
   }
@@ -77,7 +94,10 @@ export async function queryBalance(
       timer.unref();
     });
     // 超时只结束宿主等待，不宣称取消服务商请求；迟到结果由 race 丢弃。
-    return await Promise.race([def.fetch({ provider, key, resolveAccount: account }), timeout]);
+    return await Promise.race([
+      def.fetch({ provider, key, ...(keys === undefined ? {} : { keys }), resolveAccount: account }),
+      timeout,
+    ]);
   } catch (e) {
     return fetchFailed(provider, e);
   } finally {

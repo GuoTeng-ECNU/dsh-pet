@@ -22,7 +22,6 @@ import { bindOpenChat } from './open-chat.ts';
 import { registerPetChatHandle } from './registry.ts';
 import {
   applyMenuConfig,
-  balanceProvidersBranch,
   buildMemeBranch,
   buildMenuTree,
   buildMoreBranch,
@@ -33,7 +32,6 @@ import {
   type MenuNode,
 } from '../../../shared/menu.ts';
 import { ROUTE_PATH } from '../../../shared/constants.ts';
-import { fetchBalanceProviders } from '../../../shared/state.ts';
 import { TOOLTIP_GAP_RATIO, tooltipPlacement } from '../../../shared/tooltip.ts';
 import type { MenuMoreItem } from '../../../shared/menu.ts';
 import type { CardLive } from './live.ts';
@@ -371,8 +369,8 @@ export function createCardEntry(rt: CardEntryRuntime) {
     live.current.placeTip = placeTip;
     live.current.tipOn = () => card.state.tipOn;
 
-    /** 打开右键菜单：先取余额服务商目录（「查询列表」子菜单需要它），再按默认结构挂载。 */
-    const openMenu = async (clientX: number, clientY: number): Promise<void> => {
+    /** 打开右键菜单：按默认结构拼装并挂载。 */
+    const openMenu = (clientX: number, clientY: number): void => {
       if (menuOpening) return;
       menuOpening = true;
       try {
@@ -384,9 +382,6 @@ export function createCardEntry(rt: CardEntryRuntime) {
         // 缩略图靠 /pic/memes/<素材根>/<名称>.png：素材根就是拍平时写入的条目 key。
         const pic = cfgRef.current;
         const memes = buildMemeBranch(pic, (name) => memeThumbUrl(ROUTE_PATH, pic.assetRoot, name));
-        // 「查询列表」：列出全部已注册的余额服务，点一项就用那一家查一次；目录拿不到时整项不出现。
-        const providers = await fetchBalanceProviders(ROUTE_PATH + '/balance/providers');
-        const balanceList = providers ? balanceProvidersBranch(providers) : null;
         // 睡觉/起来是同一个入口的两种文案：睡着时点它等于叫醒（与「点击宠物」同义）。
         // 该条目没配 animations.sleep 就整项不出现——与配置注释「不写 = 没有睡觉功能」一致。
         const asleep = live.current.flow?.sleeping() ?? false;
@@ -394,11 +389,10 @@ export function createCardEntry(rt: CardEntryRuntime) {
         const sleepItem: MenuNode = asleep
           ? { label: '起来', action: 'wake', hint: SLEEP_HOTKEY_HINT }
           : { label: '睡觉', action: 'sleep', hint: SLEEP_HOTKEY_HINT };
-        // 顺序与桌面端同一排法：余额 / 查询列表 / 待办 / 笔记 / 碎碎念 / 对话 / 配图 / 睡觉 → 动作树 → 显示位置 / 回到初始位置。
+        // 顺序与桌面端同一排法：余额 / 天气 / 待办 / 笔记 / 碎碎念 / 对话 / 配图 / 睡觉 → 动作树 → 显示位置 / 回到初始位置。
         // 桌面专属的两项（打开软件、重载配置）在网页端没有对应动作，不出现。
         const tools: MenuNode[] = [
           { label: MENU_LABELS['show-balance'], action: 'show-balance' },
-          ...(balanceList ? [balanceList] : []),
           { label: MENU_LABELS['show-environment'], action: 'show-environment' },
           { label: MENU_LABELS.todo, action: 'todo', hint: TODO_HOTKEY_HINT },
           { label: MENU_LABELS.note, action: 'note', hint: NOTE_HOTKEY_HINT },
@@ -436,14 +430,16 @@ export function createCardEntry(rt: CardEntryRuntime) {
       }
     };
 
-    /** 右键入口：同步拦住浏览器菜单，再异步打开（打开前要拉一次余额服务商目录）。 */
+    /** 右键入口：同步拦住浏览器菜单并挂载自定义右键菜单。 */
     const handleContextMenu = (e: ReactNS.MouseEvent<HTMLDivElement>): void => {
       e.preventDefault();
       e.stopPropagation(); // 不触碰 DSH 页面的菜单与右键处理。
       if (drag.isActive() || drag.justDragged()) return;
-      void openMenu(e.clientX, e.clientY).catch((error: unknown) => {
+      try {
+        openMenu(e.clientX, e.clientY);
+      } catch (error: unknown) {
         console.warn('[dsh-pet] 打开右键菜单异常', error);
-      });
+      }
     };
 
     return {

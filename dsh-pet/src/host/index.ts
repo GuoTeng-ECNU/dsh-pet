@@ -15,6 +15,7 @@ import { registerBalanceCommand } from './plugin/command-balance.ts';
 import { registerSessionWatch } from './plugin/session-watch.ts';
 import { createDesktopHelper } from './plugin/desktop-helper.ts';
 import { createBalancePoll } from './plugin/balance-poll.ts';
+import { createAliyunBalanceService } from './plugin/aliyun-balance.ts';
 import { createChatMemory } from './plugin/chat-memory.ts';
 import { generateChat } from './chat.ts';
 import { ensurePowerContextMemory } from './memory/powercontext.ts';
@@ -23,6 +24,7 @@ import { createPetLookup } from './plugin/pet-lookup.ts';
 import { createDownloadReport } from './plugin/download-report.ts';
 import { createWorkStatusBridge } from './plugin/work-status-bridge.ts';
 import { registerTodoReminders } from './plugin/todo-reminders.ts';
+import { ensureAliyunProvider } from './balance/providers/aliyun.ts';
 import {
   DEEPSEEK_OFFICIAL_PROVIDER_ID,
   ensureDeepseekOfficialProvider,
@@ -129,7 +131,8 @@ export function apply(ctx: any): void {
   const { startHelper, stopHelperAndWait, markDisposed } = desktopHelper;
 
   // 内置余额服务商与第三方走同一条注册路径：先登记，查询与目录才解析得到。
-  // 登记顺序即 `GET /balance/providers` 的展示顺序，内置因此排在第三方前面。
+  // 阿里云排首位作为默认余额服务商；其余内置服务商紧随其后。
+  ensureAliyunProvider();
   ensureOpencodeGoProvider();
   ensureCommandCodeProvider();
   ensureDeepseekOfficialProvider();
@@ -186,6 +189,8 @@ export function apply(ctx: any): void {
     },
   });
 
+  const aliyunBalance = createAliyunBalanceService({ ctx, log, state, refreshBalance });
+
   const deps: PetRouteDeps = {
     ...setup,
     ...petLookup,
@@ -224,6 +229,8 @@ export function apply(ctx: any): void {
     }),
     // 余额服务商目录：设置页据此渲染下拉，配置项 balanceProvider 的取值就来自它
     balance: { list: listBalanceProviders },
+    // 阿里云凭据状态、保存、测试连接与强制刷新
+    aliyunBalance,
     // 长期记忆实现目录：设置页据此渲染下拉，配置项 memoryProvider 的取值就来自它
     memory: { list: listChatMemoryProviders },
   };

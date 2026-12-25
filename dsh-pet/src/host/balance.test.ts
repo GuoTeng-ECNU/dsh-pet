@@ -412,7 +412,7 @@ describe('deepseek-account —— DSH 账号路由（走账号服务，不是 HT
     assert.ok(r.ok && r.shape === 'money');
     assert.equal(r.provider, 'deepseek-account');
     assert.deepEqual(r.data.wallets, [
-      { currency: 'CNY', total: '13.79', granted: '5.00', toppedUp: '8.79', fullBalance: '20' },
+      { currency: 'CNY', total: '13.79', granted: '5.00', toppedUp: '8.79', fullBalance: '300' },
     ]);
     assert.ok(r.data.tier === 'peak' || r.data.tier === 'idle', '档位由服务商算好后随数据带出');
   });
@@ -424,7 +424,7 @@ describe('deepseek-account —— DSH 账号路由（走账号服务，不是 HT
     );
     assert.ok(r.ok && r.shape === 'money');
     assert.deepEqual(r.data.wallets, [
-      { currency: 'CNY', total: '8.79', granted: '0.00', toppedUp: '8.79', fullBalance: '20' },
+      { currency: 'CNY', total: '8.79', granted: '0.00', toppedUp: '8.79', fullBalance: '300' },
     ]);
   });
 
@@ -454,7 +454,7 @@ describe('deepseek-account —— DSH 账号路由（走账号服务，不是 HT
     assert.ok(r.ok && r.shape === 'money');
     assert.deepEqual(r.data.wallets, [
       { currency: 'USD', total: '0.00', granted: '0.00', toppedUp: '0.00', fullBalance: '5' },
-      { currency: 'CNY', total: '25.00', granted: '5.00', toppedUp: '20.00', fullBalance: '20' },
+      { currency: 'CNY', total: '25.00', granted: '5.00', toppedUp: '20.00', fullBalance: '300' },
     ]);
   });
 
@@ -472,7 +472,7 @@ describe('deepseek-account —— DSH 账号路由（走账号服务，不是 HT
     );
     assert.ok(r.ok && r.shape === 'money');
     assert.deepEqual(r.data.wallets, [
-      { currency: 'CNY', total: '4.00', granted: '0.50', toppedUp: '3.50', fullBalance: '20' },
+      { currency: 'CNY', total: '4.00', granted: '0.50', toppedUp: '3.50', fullBalance: '300' },
     ]);
   });
 
@@ -501,7 +501,7 @@ describe('deepseek-account —— DSH 账号路由（走账号服务，不是 HT
     );
     assert.ok(r.ok && r.shape === 'money');
     assert.deepEqual(r.data.wallets, [
-      { currency: 'CNY', total: '8.79', granted: '0.00', toppedUp: '8.79', fullBalance: '20' },
+      { currency: 'CNY', total: '8.79', granted: '0.00', toppedUp: '8.79', fullBalance: '300' },
       { currency: 'USD', total: '1.00', granted: '1.00', toppedUp: '0.00', fullBalance: '5' },
     ]);
   });

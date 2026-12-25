@@ -28,6 +28,21 @@ function moneyPercent(v: BalanceView): number | undefined {
   return Math.max(0, Math.min(100, 100 - remaining * 100));
 }
 
+/** 常见币种符号；其余币种按代码前置展示，避免把外币误标成人民币。 */
+const CURRENCY_PREFIX: Readonly<Record<string, string>> = {
+  CNY: '¥',
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+};
+
+/** 拼出带币种前缀的金额文本。 */
+function formatMoney(currency: string, total: string): string {
+  const code = currency.toUpperCase();
+  const prefix = CURRENCY_PREFIX[code] ?? (code ? code + ' ' : '¥');
+  return prefix + total;
+}
+
 /**
  * 一行「余额（峰/谷）¥x.xx」。
  *
@@ -39,8 +54,7 @@ function moneyRows(v: BalanceView): BalanceBubbleRow[] {
   const visible = (v.wallets ?? [])
     .filter((w) => Number(w.total) !== 0)
     .sort((a, b) => (a.currency === 'CNY' ? 0 : 1) - (b.currency === 'CNY' ? 0 : 1));
-  const amount =
-    visible.length > 0 ? visible.map((w) => (w.currency === 'USD' ? '$' : '¥') + w.total).join('/') : '¥0.00';
+  const amount = visible.length > 0 ? visible.map((w) => formatMoney(w.currency, w.total)).join('/') : '¥0.00';
   if (!v.tier) return [{ role: 'label', text: '余额 ' + amount }];
   return [
     { role: 'label', text: '余额（' },

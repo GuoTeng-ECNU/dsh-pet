@@ -12,17 +12,60 @@
 import { readAllConfig } from '../config.ts';
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import type { RouteResult } from '../http.ts';
-import { failResult, methodNotAllowed, okResult } from './result.ts';
+import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';
+
+/** 解析可选 JSON 请求体（空串视为 `{}`，非法 JSON 返回 null）。 */
+function parseOptionalJson(body: string | undefined): Record<string, unknown> | null {
+  if (!body || body.trim() === '') return {};
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 余额领域：未命中返回 undefined，命中返回应答。 */
 export async function handleBalanceRoutes(deps: PetRouteDeps, input: RouteInput): Promise<RouteResult | undefined> {
-  const { configPaths, lockBlocked, refreshBalance, requirePet, surfaceBlocked } = deps;
-  const { method, rest, url } = input;
+  const { aliyunBalance, configPaths, lockBlocked, refreshBalance, requirePet, surfaceBlocked } = deps;
+  const { body, method, rest, url } = input;
 
   // 服务商目录：与配置项 balanceProvider 同源，设置页据此渲染下拉；顺序即注册顺序。
   if (rest === 'balance/providers') {
     if (method !== 'GET') return methodNotAllowed();
     return okResult({ ok: true, ...deps.balance.list() });
+  }
+
+  // 阿里云凭据状态与保存：GET 只回是否已配置（不回显密钥），PUT 写入非空 AK/SK 并强制刷新。
+  if (rest === 'balance/aliyun') {
+    if (!aliyunBalance) return failResult('unsupported', '当前环境未启用阿里云凭据服务');
+    if (method === 'GET') return okResult(await aliyunBalance.getStatus());
+    if (method === 'PUT' || method === 'POST') {
+      const payload = parseOptionalJson(body);
+      if (payload === null) return invalidJson();
+      const ak = typeof payload.ak === 'string' ? payload.ak : undefined;
+      const sk = typeof payload.sk === 'string' ? payload.sk : undefined;
+      return okResult(await aliyunBalance.saveCredentials({ ak, sk }));
+    }
+    return methodNotAllowed();
+  }
+
+  // 阿里云测试连接：表单里填了哪侧就用哪侧，空侧回退已保存值；测通才落盘。
+  if (rest === 'balance/aliyun/test') {
+    if (method !== 'POST') return methodNotAllowed();
+    if (!aliyunBalance) return failResult('unsupported', '当前环境未启用阿里云凭据服务');
+    const payload = parseOptionalJson(body);
+    if (payload === null) return invalidJson();
+    const ak = typeof payload.ak === 'string' ? payload.ak : undefined;
+    const sk = typeof payload.sk === 'string' ? payload.sk : undefined;
+    return okResult(await aliyunBalance.testConnection({ ak, sk }));
+  }
+
+  // 阿里云强制刷新：绕过缓存直查阿里云并同步到桌宠状态。
+  if (rest === 'balance/aliyun/refresh') {
+    if (method !== 'POST') return methodNotAllowed();
+    if (!aliyunBalance) return failResult('unsupported', '当前环境未启用阿里云凭据服务');
+    return okResult(await aliyunBalance.forceRefresh());
   }
 
   // 余额：POST /balance 立即刷新一次并写入 S，返回 {ok}——不返回余额数据，数据只有 /state 一个出口。

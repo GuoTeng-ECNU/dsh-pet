@@ -198,12 +198,29 @@ export const en: Record<Key, string> = {
   optimizeQuery: 'Query optimization',
   optimizeQueryHint:
     'When on, a model rewrites your sentence into a search query and attaches the last two turns to resolve references. Off by default: references usually point at what was just said, and those turns are already in the chat history.',
-  balanceTitle: 'Balance',
-  balanceHint: 'Which provider checks your balance; follows the current chat provider by default.',
+  balanceTitle: 'Aliyun Voucher / Balance',
+  balanceHint:
+    'Configure read-only Aliyun AK/SK to query vouchers plus account balance (base 300 CNY), or switch providers.',
   balanceProviderLabel: 'Balance provider',
   balanceProviderHint:
-    'Which provider checks your balance. The default follows the current chat provider and reuses its saved key; picking a specific one uses the key stored for that provider. Options come from registered providers, so more appear only with third-party balance plugins.',
+    'Defaults to Aliyun Voucher / Balance (available vouchers + account balance); you can also pick another registered provider or follow the current chat provider.',
   balanceProviderFollow: 'Follow the current chat provider',
+  aliyunCredsNote:
+    'AK/SK is written to the DSH credentials service (stored in ~/.dsh/.credentials.yaml; please use a read-only RAM user).',
+  aliyunStatusConfigured: 'AK·SK configured',
+  aliyunStatusIncomplete: 'Incomplete credentials',
+  aliyunStatusUnconfigured: 'Not configured',
+  aliyunAkLabel: 'AccessKey ID (leave blank to keep saved value)',
+  aliyunSkLabel: 'AccessKey Secret (leave blank to keep)',
+  aliyunSaveBtn: 'Save credentials',
+  aliyunTestBtn: 'Test connection',
+  aliyunRefreshBtn: 'Refresh now',
+  aliyunRefreshNote:
+    'Clicking "Check balance" on the pet always forces a live refresh; animation tiers use a 300 CNY base.',
+  aliyunBusySaving: 'Saving credentials and refreshing…',
+  aliyunBusyTesting: 'Testing connection…',
+  aliyunBusyRefreshing: 'Fetching live balance from Aliyun…',
+  aliyunRequestFailed: 'Request failed. Please check that the DSH host service is running.',
   speechProviderLabel: 'Speech recognition',
   speechProviderHint:
     'Which implementation transcribes a held recording. More than one option appears only when a matching voice-input plugin is installed; the choice is saved to your config and a missing provider fails explicitly instead of falling back.',

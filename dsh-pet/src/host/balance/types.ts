@@ -9,17 +9,20 @@
  */
 
 /**
- * 凭证来源：ref 是 DSH credentialRef 名，由调用方解析后注入；none 表示该路由没有 API Key，
- * 凭证是 DSH 账号服务持有的授权记录，只能经服务查询。
+ * 凭证来源：ref 是单个 DSH credentialRef 名，refs 是多个 credentialRef 名（如阿里云 AK/SK），
+ * none 表示该路由没有 API Key，凭证是 DSH 账号服务持有的授权记录。
  */
-export type CredentialSpec = { mode: 'ref'; ref: string } | { mode: 'none' };
+export type CredentialSpec =
+  { mode: 'ref'; ref: string } | { mode: 'refs'; refs: readonly string[] } | { mode: 'none' };
 
 /** 服务商取数时收到的上下文。 */
 export interface BalanceFetchContext {
   /** 命中的 provider id，原样回填进结果。 */
   provider: string;
-  /** 已解析的 API Key；未声明 credential 与 none 路由为空串。 */
+  /** 已解析的单个 API Key；未声明 credential、refs 与 none 路由为空串。 */
   key: string;
+  /** 已解析的多组凭证（ref 名 → 值）；仅 refs 路由提供。 */
+  keys?: Readonly<Record<string, string>>;
   /** 账号余额查询；仅 none 路由使用。 */
   resolveAccount?: () => Promise<AccountBalanceSnapshot | null | undefined>;
 }
@@ -225,9 +228,13 @@ export function validateBalanceProvider(def: unknown): asserts def is BalancePro
       if (!isFilledString(spec.ref)) {
         throw new TypeError(`provider ${provider.id} 的 credential.ref 必须是非空字符串`);
       }
+    } else if (spec.mode === 'refs') {
+      if (!Array.isArray(spec.refs) || spec.refs.length === 0 || !spec.refs.every(isFilledString)) {
+        throw new TypeError(`provider ${provider.id} 的 credential.refs 必须是非空字符串数组`);
+      }
     } else if (spec.mode !== 'none') {
       throw new TypeError(
-        `provider ${provider.id} 的 credential.mode 必须是 ref 或 none，收到 ${JSON.stringify(spec.mode)}`,
+        `provider ${provider.id} 的 credential.mode 必须是 ref、refs 或 none，收到 ${JSON.stringify(spec.mode)}`,
       );
     }
   }

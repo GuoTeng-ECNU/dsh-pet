@@ -6,6 +6,7 @@
  * 不负责生命周期：store 的创建与销毁归 `apply`，路由只调用。
  * @module dsh-pet/src/host/routes/types
  */
+import type { AliyunBalanceService } from '../plugin/aliyun-balance.ts';
 import type { ChatMemoryMessage } from '../chat.ts';
 import type { BalanceCatalog } from '../balance/types.ts';
 import type { MemoryCatalog } from '../chat-memory-provider.ts';
@@ -178,4 +179,6 @@ export interface PetRouteDeps {
   readonly memory: { list: () => MemoryCatalog };
   /** 余额服务商目录（配置项 `balanceProvider` 的取值来源）。 */
   readonly balance: { list: () => BalanceCatalog };
+  /** 阿里云凭据状态、保存、测试连接与强制刷新服务。 */
+  readonly aliyunBalance?: AliyunBalanceService;
 }

@@ -10,9 +10,9 @@ import type { PricingTier } from './types.ts';
 
 /**
  * 余额档位基准（按币种）：余额 ≥ 该值视为未消耗，据此折算已用百分比。
- * CNY 20 / USD 5 是余量充足的参照（DeepSeek 充值以 10 元为最小档）；币种不同不能换算。
+ * CNY 300 对应阿里云 300 元基准的 6 档动作区间（>240 / 180~240 / 120~180 / 60~120 / 0~60 / ≤0）。
  */
-export const DEEPSEEK_FULL_BALANCE: Record<string, string> = { CNY: '20', USD: '5' };
+export const DEEPSEEK_FULL_BALANCE: Record<string, string> = { CNY: '300', USD: '5' };
 
 /** 取某币种的档位基准；没有基准时返回 undefined，不替它猜一个。 */
 export function deepseekFullBalance(currency: string): string | undefined {

@@ -18,27 +18,24 @@ Object.assign(PetSprite.prototype, {
     const d = this.dragState;
     if (d.active || d.dragging || this.justDragged || this.menuOpen || this.menuPending) return;
     e.preventDefault();
-    // 打开菜单要等余额服务商目录：坐标必须在事件对象还有效时取出，连按右键也不叠开第二个。
     this.menuPending = true;
-    void this.openContextMenu(e.clientX, e.clientY)
-      .catch((err) => {
-        console.warn('[dsh-pet] 打开右键菜单异常', err);
-      })
-      .finally(() => {
-        this.menuPending = false;
-      });
+    try {
+      this.openContextMenu(e.clientX, e.clientY);
+    } catch (err) {
+      console.warn('[dsh-pet] 打开右键菜单异常', err);
+    } finally {
+      this.menuPending = false;
+    }
   },
 
-  /** 打开右键菜单：先取余额服务商目录（「查询列表」子菜单用），再按默认结构挂载。 */
-  async openContextMenu(clientX, clientY) {
+  /** 打开右键菜单：按默认结构拼装并挂载。 */
+  openContextMenu(clientX, clientY) {
     this.stopThrow(); // 菜单弹出前停住飞行中的宠物
     this.stopMove(); // 菜单悬停期间宠物不漫游
     // 桌面专属工具根项 + 共享菜单树（动作 → 分类 → 具体动画）。碎碎念/对话无条件显示：手动触发
     // 不受 whisperEnabled 限制（该字段只影响自动轮询）。首项文案与去向随宿主形态变，见 OPEN_LABEL。
-    // 顺序：打开软件 / 余额 / 查询列表 / 待办 / 碎碎念 / 对话 / 配图 / 睡觉 → 动作树 → 显示位置 / 重载配置 / 回到初始位置。
-    const providers = await S.fetchBalanceProviders(BASE + '/balance/providers');
-    if (this.menuOpen) return; // 等目录期间已被打开（理论上进不来，防一手）
-    const balanceList = providers ? S.balanceProvidersBranch(providers) : null;
+    // 顺序：打开软件 / 余额 / 天气 / 待办 / 笔记 / 碎碎念 / 对话 / 配图 / 睡觉 → 动作树 → 显示位置 / 重载配置 / 回到初始位置。
+    if (this.menuOpen) return;
     const tools = [
       {
         label: OPEN_LABEL[OPEN_TARGET],
@@ -47,8 +44,6 @@ Object.assign(PetSprite.prototype, {
       },
       // 「查看余额」无条件显示：关了 balanceEnabled 的宠物也能点，手动请求不受开关限制，点了一定给答复。
       { label: S.MENU_LABELS['show-balance'], action: 'show-balance' },
-      // 「查询列表」：两端的服务商目录同源；拿不到目录时整项不出现，不弹空子菜单。
-      ...(balanceList ? [balanceList] : []),
       // 「查询天气」与余额同一类：宿主强制刷新并写 sections.env，气泡由 /state 驱动。
       { label: S.MENU_LABELS['show-environment'], action: 'show-environment' },
       // 「待办事项」是待办面板的唯一入口（单击宠物不再弹面板），排在余额之后。
@@ -143,12 +138,7 @@ Object.assign(PetSprite.prototype, {
       return;
     }
     if (leaf.action === 'show-balance') {
-      this.showBalanceFromMenu(); // 立即拉余额并展示（无需等 1s 触发轮询，展示路径与周期触发一致）
-      return;
-    }
-    if (leaf.action === 'show-balance-provider') {
-      // 「查询列表」点的那一家：只覆盖本次刷新用的服务商，不写配置；未注册时余额叶子回 unsupported。
-      this.showBalanceFromMenu(leaf.provider);
+      this.showBalanceFromMenu(); // 立即强制刷新余额并展示（无需等 1s 触发轮询，展示路径与周期触发一致）
       return;
     }
     if (leaf.action === 'show-environment') {
@@ -218,16 +208,14 @@ Object.assign(PetSprite.prototype, {
     if (!this.inputBusy()) this.setInteractive(false);
   },
 
-  // 「查看余额」菜单：POST 动作让宿主刷新余额。结果这里什么都不用做——写叶子会让版本号变，
+  // 「查看余额」菜单：POST 动作让宿主强制刷新余额。结果这里什么都不用做——写叶子会让版本号变，
   // 挂着的长轮询那一拍立刻返回并展示（同一展示路径）。数据只有一个出口（S），菜单只负责让它刷新。
   // 不做 balanceEnabled 门控：手动请求不受开关限制，关了余额的宠物被点一次也该看到数据。
   // 带 pet：这次只让被点的那只弹（宿主写进叶子的归属）；surface=desktop = 本窗口就是桌面端。
-  // provider 给了就用那一家查（「查询列表」的子项），只覆盖本次刷新；缺省按配置 → 跟随当前对话服务商。
-  showBalanceFromMenu(provider) {
-    const pick = provider ? '&provider=' + encodeURIComponent(provider) : '';
-    S.postAction(BALANCE_URL + '?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop' + pick)
+  showBalanceFromMenu() {
+    S.postAction(BALANCE_URL + '?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop')
       .then((ok) => {
-        if (!ok) console.warn('[dsh-pet] 菜单查看余额：刷新动作未成功' + (provider ? ' provider=' + provider : ''));
+        if (!ok) console.warn('[dsh-pet] 菜单查看余额：刷新动作未成功');
       })
       .catch((e) => {
         console.error('[dsh-pet] 菜单查看余额异常', e);

@@ -9,7 +9,8 @@ import { flattenPetList, readAllConfig } from '../config.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PACKAGE_ROOT } from '../paths.ts';
-import { queryBalance } from '../balance/index.ts';
+import { queryBalance, resolveBalanceProvider } from '../balance/index.ts';
+import { ALIYUN_PROVIDER_ID } from '../balance/providers/aliyun.ts';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { clampPeriodSec } from './period.ts';
 import type { ChatMemory } from './chat-memory.ts';
@@ -99,10 +100,13 @@ export function createBalancePoll(deps: BalancePollInput) {
       // 也不能经 DSH 的 credential store 解析，所以优先走 standaloneAi 交出来的凭证。
       const standalone = standaloneAiBalance();
       const follow = standalone?.provider || ctx.agentDefaultModel.currentSelection().provider;
-      // 本次显式指定优先（右键「查询列表」点的那一家）：只覆盖这一次，不写配置。
+      // 本次显式指定优先：只覆盖这一次，不写配置。
       const picked = (providerOverride ?? '').trim();
-      // 配置项显式指定优先；空串 = 跟随当前对话服务商（DSH 宿主里就是当前模型路由）。
-      const provider = picked !== '' ? picked : configuredBalanceProvider() || follow;
+      const configured = configuredBalanceProvider();
+      // 阿里云已注册时，空串（含旧配置文件遗留）默认走阿里云；显式写 'follow' 时跟随当前对话服务商。
+      const defaultProvider = resolveBalanceProvider(ALIYUN_PROVIDER_ID) ? ALIYUN_PROVIDER_ID : follow;
+      const provider =
+        picked !== '' ? picked : configured === 'follow' ? follow : configured !== '' ? configured : defaultProvider;
       // 密钥按服务分栏存：跟随用当前服务那把，显式选了别家就取那一家那一栏。
       const auth = provider === follow ? standalone : standaloneAiBalance(provider);
       const result = await queryBalance(

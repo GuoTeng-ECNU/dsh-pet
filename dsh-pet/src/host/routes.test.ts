@@ -300,14 +300,23 @@ describe('/state + /balance —— 轮询统一状态与余额动作端点', () 
     const body = JSON.parse(r.body) as { ok: boolean; providers: Array<{ id: string; name: string }> };
     assert.equal(body.ok, true);
     assert.deepEqual(
-      body.providers.slice(0, 4).map((entry) => entry.id),
-      ['opencode-go', 'commandcode', 'deepseek-official', 'deepseek-account'],
-      '目录顺序即装配层的登记顺序',
+      body.providers.slice(0, 5).map((entry) => entry.id),
+      ['aliyun', 'opencode-go', 'commandcode', 'deepseek-official', 'deepseek-account'],
+      '目录顺序即装配层的登记顺序（aliyun 排首位）',
     );
     for (const entry of body.providers) {
       assert.deepEqual(Object.keys(entry).sort(), ['id', 'name'], '目录项只带 id 与 name');
     }
     assert.equal((await call('/dsh-pet-7340/balance/providers', 'POST')).status, 405, '只读端点不接受写');
+  });
+
+  test('GET /balance/aliyun：返回凭据配置状态且不回显密钥', async () => {
+    const r = await call('/dsh-pet-7340/balance/aliyun');
+    assert.equal(r.status, 200);
+    const body = JSON.parse(r.body) as { ok: boolean; hasAk: boolean; hasSk: boolean };
+    assert.equal(body.ok, true);
+    assert.equal(body.hasAk, false);
+    assert.equal(body.hasSk, false);
   });
 
   test('POST /balance 之后：余额出现在 S 里，且带 manual 标记（前端据此必弹文字说明）', async () => {
@@ -316,8 +325,8 @@ describe('/state + /balance —— 轮询统一状态与余额动作端点', () 
     const leaf = (JSON.parse(r.body) as { sections: { balance: { counter: number; data: Record<string, unknown> } } })
       .sections.balance;
     assert.ok(leaf.counter > 0, '动作必须推进 counter（否则前端不会渲染）');
-    assert.equal(leaf.data.ok, false, '该服务商没登记余额接口 → 不可用状态也写进 S');
-    assert.equal(leaf.data.reason, 'unsupported');
+    assert.equal(leaf.data.ok, false, '默认阿里云服务商未配置 AK/SK → 不可用状态也写进 S');
+    assert.equal(leaf.data.reason, 'credential-missing');
     assert.equal(leaf.data.manual, true, '手动触发的标记必须随数据一起写');
   });
 

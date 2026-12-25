@@ -1,10 +1,5 @@
 /**
- * 「余额」卡的契约测试。
- *
- * 三条契约：
- *   1. 选项 = 「跟随」（空值）在首位 + props 给的服务商，不硬编码 id；
- *   2. 列表拉不到时只剩「跟随」，卡片仍然可用；
- *   3. 切换回传的是配置字段值，不是事件对象。
+ * 「余额」卡的契约测试：余额服务商选择 + 阿里云凭据输入框与保存/测试/刷新按钮。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +13,12 @@ interface Node {
 }
 
 const h = ((tag: unknown, props: Record<string, unknown>) => ({ tag, props })) as unknown as typeof jsx;
-const BalanceCard = makeBalanceCard({ h, t: (key: string) => key } as never);
+const BalanceCard = makeBalanceCard({
+  h,
+  t: (key: string) => key,
+  useState: <T>(init: T) => [init, () => {}],
+  useEffect: () => {},
+} as never);
 
 function flatten(node: unknown): Node[] {
   if (node === null || node === undefined || typeof node === 'string') return [];
@@ -35,8 +35,9 @@ const picker = (tree: unknown): Node | undefined =>
 function props(over: Partial<BalanceCardProps> = {}): BalanceCardProps {
   return {
     busy: false,
-    provider: '',
+    provider: 'aliyun',
     providers: [
+      { id: 'aliyun', name: '阿里云券 / 余额' },
       { id: 'opencode-go', name: 'opencode Go' },
       { id: 'deepseek-official', name: 'DeepSeek 官方' },
     ],
@@ -45,29 +46,33 @@ function props(over: Partial<BalanceCardProps> = {}): BalanceCardProps {
   };
 }
 
-describe('BalanceCard —— 余额服务商', () => {
-  test('选项 = 「跟随」在首位 + 宿主给的服务商，不硬编码 id', () => {
+describe('BalanceCard —— 余额服务商与阿里云凭据', () => {
+  test('选项 = 宿主给的服务商 + 末尾「跟随当前对话服务商」', () => {
     const select = picker(BalanceCard(props()));
     assert.ok(select, '卡片上要有余额服务商下拉');
     assert.deepEqual(
       (select.props.options as Array<{ id: string; label: string }>).map((option) => option.id),
-      ['', 'opencode-go', 'deepseek-official'],
-      '空值选项就是「跟随当前对话服务商」',
+      ['aliyun', 'opencode-go', 'deepseek-official', 'follow'],
     );
   });
 
-  test('下拉的值来自 props：空串 = 跟随，其余是具体服务商', () => {
-    assert.equal(picker(BalanceCard(props()))?.props.value, '');
+  test('空串配置在存在 aliyun 时默认选中 aliyun', () => {
+    assert.equal(picker(BalanceCard(props({ provider: '' })))?.props.value, 'aliyun');
     assert.equal(picker(BalanceCard(props({ provider: 'opencode-go' })))?.props.value, 'opencode-go');
   });
 
-  test('列表拉不到：只剩「跟随」一项，卡片仍可用', () => {
-    const select = picker(BalanceCard(props({ providers: [] })));
-    assert.deepEqual(
-      (select?.props.options as Array<{ id: string }>).map((option) => option.id),
-      [''],
-    );
-    assert.equal(select?.props.disabled, false);
+  test('选中 aliyun 时渲染 AK/SK 输入框与保存/测试/刷新三个按钮', () => {
+    const nodes = flatten(BalanceCard(props({ provider: 'aliyun' })));
+    const buttons = nodes.filter((node) => node.tag === 'button').map((node) => node.props.children);
+    assert.deepEqual(buttons, ['aliyunSaveBtn', 'aliyunTestBtn', 'aliyunRefreshBtn']);
+    const inputs = nodes.filter((node) => node.tag === 'input' && node.props.type === 'password');
+    assert.equal(inputs.length, 2, '应有 AccessKey ID 与 Secret 两个密码框');
+  });
+
+  test('切换到其他服务商时隐藏阿里云凭据表单', () => {
+    const nodes = flatten(BalanceCard(props({ provider: 'deepseek-official' })));
+    const inputs = nodes.filter((node) => node.tag === 'input' && node.props.type === 'password');
+    assert.equal(inputs.length, 0);
   });
 
   test('切换回传字段值（不是事件对象）', () => {
@@ -77,7 +82,10 @@ describe('BalanceCard —— 余额服务商', () => {
     assert.deepEqual(seen, ['deepseek-official']);
   });
 
-  test('busy 时下拉禁用', () => {
-    assert.equal(picker(BalanceCard(props({ busy: true })))?.props.disabled, true);
+  test('busy 时下拉与按钮禁用', () => {
+    const tree = BalanceCard(props({ busy: true }));
+    assert.equal(picker(tree)?.props.disabled, true);
+    const buttons = flatten(tree).filter((node) => node.tag === 'button');
+    assert.ok(buttons.every((btn) => btn.props.disabled === true));
   });
 });
